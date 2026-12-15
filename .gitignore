@@ -1,0 +1,6 @@
+build/
+*.user
+*.suo
+*.sdf
+.vs/
+scores.txt
