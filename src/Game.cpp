@@ -28,7 +28,7 @@ const float kSoftDropRate = 0.045f;  // шаг ускоренного паден
 }
 
 Game::Game()
-    : window_(sf::VideoMode(480, 640), L"Тетрис",
+    : window_(sf::VideoMode(WindowWidth, WindowHeight), L"Тетрис",
               sf::Style::Titlebar | sf::Style::Close),
       target_(&window_),
       active_(PieceType::I),
@@ -110,6 +110,13 @@ void Game::handleEvents()
 
 void Game::handleKey(sf::Keyboard::Key key)
 {
+    // Переключение полноэкранного режима доступно в любом состоянии игры.
+    if (key == sf::Keyboard::F11)
+    {
+        toggleFullscreen();
+        return;
+    }
+
     if (state_ == GameState::EnterName)
     {
         if (key == sf::Keyboard::Enter)
@@ -234,6 +241,50 @@ void Game::handleText(sf::Uint32 unicode)
         return;
 
     nameInput_ += unicode;
+}
+
+void Game::toggleFullscreen()
+{
+    fullscreen_ = !fullscreen_;
+    if (fullscreen_)
+    {
+        const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+        window_.create(desktop, L"Тетрис", sf::Style::Fullscreen);
+    }
+    else
+    {
+        window_.create(sf::VideoMode(WindowWidth, WindowHeight), L"Тетрис",
+                       sf::Style::Titlebar | sf::Style::Close);
+    }
+    window_.setFramerateLimit(60);
+}
+
+void Game::applyWindowView()
+{
+    // Логическое разрешение остаётся 480x640; в полноэкранном режиме
+    // изображение масштабируется с сохранением пропорций (letterbox).
+    sf::View view(sf::FloatRect(0.f, 0.f,
+                                static_cast<float>(WindowWidth),
+                                static_cast<float>(WindowHeight)));
+    const sf::Vector2u screen = window_.getSize();
+    if (screen.x == 0 || screen.y == 0)
+        return;
+
+    const float virtualRatio = static_cast<float>(WindowWidth) /
+                               static_cast<float>(WindowHeight);
+    const float screenRatio = static_cast<float>(screen.x) /
+                              static_cast<float>(screen.y);
+    float viewportWidth = 1.f;
+    float viewportHeight = 1.f;
+    if (screenRatio > virtualRatio)
+        viewportWidth = virtualRatio / screenRatio;
+    else
+        viewportHeight = screenRatio / virtualRatio;
+
+    view.setViewport(sf::FloatRect((1.f - viewportWidth) / 2.f,
+                                   (1.f - viewportHeight) / 2.f,
+                                   viewportWidth, viewportHeight));
+    window_.setView(view);
 }
 
 // ----------------------------------------------------------- игровой цикл
@@ -731,6 +782,7 @@ void Game::submitScore()
 
 void Game::render()
 {
+    applyWindowView();
     window_.clear(sf::Color(25, 25, 35));
     drawScene();
     window_.display();
@@ -985,7 +1037,7 @@ void Game::drawCenteredText(const std::wstring& str, float y,
 {
     sf::Text text(str, font_, size);
     text.setFillColor(color);
-    const float centerX = static_cast<float>(target_->getSize().x) / 2.f;
+    const float centerX = static_cast<float>(WindowWidth) / 2.f;
     const sf::FloatRect b = text.getLocalBounds();
     text.setPosition(centerX - b.width / 2.f - b.left, y);
     draw(text);
@@ -995,7 +1047,7 @@ void Game::drawNameInput()
 {
     const float boxW = 300.f;
     const float boxH = 48.f;
-    const float boxX = static_cast<float>(target_->getSize().x) / 2.f - boxW / 2.f;
+    const float boxX = static_cast<float>(WindowWidth) / 2.f - boxW / 2.f;
     const float boxY = 282.f;
 
     sf::RectangleShape box(sf::Vector2f(boxW, boxH));
@@ -1053,8 +1105,8 @@ void Game::drawOverlay()
     if (state_ == GameState::Playing)
         return;
 
-    sf::RectangleShape shade(sf::Vector2f(static_cast<float>(target_->getSize().x),
-                                          static_cast<float>(target_->getSize().y)));
+    sf::RectangleShape shade(sf::Vector2f(static_cast<float>(WindowWidth),
+                                          static_cast<float>(WindowHeight)));
     shade.setFillColor(sf::Color(8, 8, 14, 220));
     draw(shade);
 
@@ -1073,12 +1125,14 @@ void Game::drawOverlay()
         drawCenteredText(L"E — переставить следующую,  C — банк (один раз)", 372.f, 18, hint);
         drawCenteredText(L"Ритм: 3 очистки за 5 секунд — уровень +1", 398.f, 18, hint);
         drawCenteredText(L"Каждые 8 линий — проветривание стакана", 422.f, 18, hint);
+        drawCenteredText(L"F11 — полноэкранный режим", 446.f, 18, hint);
         break;
 
     case GameState::Paused:
         drawCenteredText(L"Пауза", 250.f, 40);
         drawCenteredText(L"P — продолжить", 315.f, 20, sf::Color(170, 170, 190));
         drawCenteredText(L"R — начать заново", 345.f, 20, sf::Color(170, 170, 190));
+        drawCenteredText(L"F11 — полноэкранный режим", 375.f, 18, hint);
         break;
 
     case GameState::EnterName:
@@ -1116,9 +1170,9 @@ void Game::createScreenshots(const std::string& directory)
     namespace fs = std::filesystem;
     fs::create_directories(directory);
 
-    const sf::Vector2u size = window_.getSize();
     sf::RenderTexture texture;
-    if (!texture.create(size.x, size.y))
+    if (!texture.create(static_cast<unsigned>(WindowWidth),
+                        static_cast<unsigned>(WindowHeight)))
         return;
 
     // Рисуем сцену не в окно, а в текстуру, и сохраняем её в PNG.

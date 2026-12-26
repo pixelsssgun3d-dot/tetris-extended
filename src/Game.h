@@ -42,6 +42,8 @@ public:
 
 private:
     // Геометрия окна: поле 10x20 клеток по 30 пикселей.
+    static constexpr int WindowWidth = 480;
+    static constexpr int WindowHeight = 640;
     static constexpr int CellSize = 30;
     static constexpr int BoardOffsetX = 20;
     static constexpr int BoardOffsetY = 20;
@@ -57,6 +59,8 @@ private:
     void handleEvents();
     void handleKey(sf::Keyboard::Key key);
     void handleText(sf::Uint32 unicode);
+    void toggleFullscreen();
+    void applyWindowView();
     void update(float dt);
     void render();
     void drawScene();
@@ -114,6 +118,7 @@ private:
     sf::RenderWindow window_;
     // Обычно отрисовка идёт в окно; в режиме снимков — в RenderTexture.
     sf::RenderTarget* target_;
+    bool fullscreen_ = false;
     sf::Font font_;
     Board board_;
     Piece active_;
